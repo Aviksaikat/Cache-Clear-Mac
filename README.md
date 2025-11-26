@@ -2,6 +2,8 @@
 
 A powerful and easy-to-use cache clearing script that helps free up disk space by removing unnecessary cache files from popular package managers. ⚡
 
+![demo](./media/demo.gif)
+
 ## ✨ Features
 
 - 🔍 **Intelligent Detection**: Automatically checks for installed package managers
