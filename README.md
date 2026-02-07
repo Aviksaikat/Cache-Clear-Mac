@@ -23,9 +23,10 @@ A powerful and easy-to-use cache clearing script that helps free up disk space b
 This script clears caches for:
 
 - 📦 **npm** - Node.js package manager
-- 🐍 **uv** - Fast Python package installer 
+- 🐍 **uv** - Fast Python package installer
 - 🍺 **Homebrew** - macOS/Linux package manager
 - 📚 **Poetry** - Python dependency management
+- 🦀 **Rust** - Clears all `target/` build directories (opt-in with `--rust-builds` flag)
 
 ## 📋 Prerequisites
 
@@ -41,16 +42,35 @@ This script clears caches for:
 
 2. **Run the script**:
    ```bash
+   # Clear package manager caches only (default)
    ./clean.sh
+
+   # Clear package manager caches AND Rust build directories
+   ./clean.sh --rust-builds
+
+   # Show help
+   ./clean.sh --help
    ```
 
 3. **Confirm execution** when prompted (press `y` then Enter) ✅
+
+### 🦀 Rust Build Directory Cleanup
+
+The `--rust-builds` flag is an **opt-in** feature that:
+- Recursively searches for all Rust projects (identified by `Cargo.toml` files)
+- Removes all `target/` directories to free up disk space
+- Shows the amount of space freed
+- Allows you to choose search location (current directory or home directory)
+
+**Note**: This can free up **significant disk space** as Rust build artifacts can be quite large (often hundreds of MBs per project). Builds will need to be regenerated when you next compile your Rust projects.
 
 ## ⚠️ Important Notes
 
 - The script will ask for confirmation before clearing any caches 🤝
 - Only installed package managers will be processed automatically 🎯
 - Use with caution - clearing caches may impact subsequent package installations until items are re-downloaded ⚡
+- The `--rust-builds` flag is **opt-in** and will not run unless explicitly specified 🦀
+- Clearing Rust `target/` directories is **safe** but requires recompilation on next build ⚙️
 
 ## 🤝 Contributing
 
