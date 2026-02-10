@@ -20,6 +20,7 @@ NC='\033[0m' # No Color
 
 # Parse command line arguments
 CLEAR_RUST_BUILDS=false
+CLEAR_PYTHON_VENVS=false
 
 while [[ $# -gt 0 ]]; do
     case $1 in
@@ -27,15 +28,21 @@ while [[ $# -gt 0 ]]; do
             CLEAR_RUST_BUILDS=true
             shift
             ;;
+        --python-venvs)
+            CLEAR_PYTHON_VENVS=true
+            shift
+            ;;
         --help|-h)
             echo "Usage: $0 [OPTIONS]"
             echo ""
             echo "Options:"
-            echo "  --rust-builds    Clear all Rust target/ build directories recursively"
-            echo "  --help, -h       Show this help message"
+            echo "  --rust-builds     Clear all Rust target/ build directories recursively"
+            echo "  --python-venvs    Clear all Python virtual environments (uv, pip, hatch, pdm, poetry)"
+            echo "  --help, -h        Show this help message"
             echo ""
             echo "By default, clears caches for npm, uv, Homebrew, and Poetry."
             echo "Use --rust-builds to also clear Rust build artifacts (opt-in)."
+            echo "Use --python-venvs to also clear Python virtual environments (opt-in)."
             exit 0
             ;;
         *)
@@ -57,6 +64,9 @@ echo -e "${BLUE}- Homebrew${NC} (macOS/Linux package manager)"
 echo -e "${BLUE}- Poetry${NC} (Python dependency management)"
 if [ "$CLEAR_RUST_BUILDS" = true ]; then
     echo -e "${BLUE}- Rust${NC} build artifacts (target/ directories)"
+fi
+if [ "$CLEAR_PYTHON_VENVS" = true ]; then
+    echo -e "${BLUE}- Python${NC} virtual environments (.venv, venv, etc.)"
 fi
 echo ""
 
@@ -195,6 +205,120 @@ if [ "$CLEAR_RUST_BUILDS" = true ]; then
     fi
 fi
 
+# Clear Python virtual environments if flag is set
+if [ "$CLEAR_PYTHON_VENVS" = true ]; then
+    print_section "Clearing Python virtual environments..."
+
+    # Check if python exists
+    if command_exists python || command_exists python3; then
+        echo -e "${GREEN}[✓]${NC} Python found"
+    else
+        echo -e "${YELLOW}[!]${NC} Python not found, but proceeding to search for virtual environments..."
+    fi
+
+    echo -e "${CYAN}[*]${NC} Searching for Python virtual environments..."
+
+    # Common virtual environment directory names
+    VENV_NAMES=(".venv" "venv" "env" ".env" "__pypackages__" ".hatch")
+    VENVS_FOUND=0
+    TOTAL_VENV_SIZE_FREED=0
+
+    # Start from home directory or current directory based on user preference
+    echo -e "${MAGENTA}[?]${NC} Where should we search for Python virtual environments?"
+    echo -e "    ${BOLD}1)${NC} Current directory and subdirectories ($(pwd))"
+    echo -e "    ${BOLD}2)${NC} Home directory and subdirectories (~)"
+    echo -e -n "${BOLD}Enter choice (1 or 2, default: 1): ${NC}"
+    read -n 1 -r VENV_SEARCH_CHOICE
+    echo
+
+    VENV_SEARCH_PATH="$(pwd)"
+    if [[ $VENV_SEARCH_CHOICE == "2" ]]; then
+        VENV_SEARCH_PATH="$HOME"
+    fi
+
+    echo -e "${CYAN}[*]${NC} Searching in: ${BOLD}$VENV_SEARCH_PATH${NC}"
+    echo -e "${CYAN}[*]${NC} This may take a while for large directory trees..."
+    echo ""
+
+    # Function to check if a directory is a Python virtual environment
+    is_python_venv() {
+        local dir="$1"
+        # Check for common venv indicators
+        if [ -f "$dir/pyvenv.cfg" ] || \
+           [ -f "$dir/bin/activate" ] || \
+           [ -f "$dir/Scripts/activate.bat" ] || \
+           [ -f "$dir/bin/python" ] || \
+           [ -f "$dir/Scripts/python.exe" ]; then
+            return 0
+        fi
+        return 1
+    }
+
+    # Search for each common venv directory name
+    for venv_name in "${VENV_NAMES[@]}"; do
+        echo -e "${CYAN}[*]${NC} Searching for ${BOLD}$venv_name${NC} directories..."
+
+        while IFS= read -r -d '' venv_dir; do
+            # Verify it's actually a Python virtual environment
+            if is_python_venv "$venv_dir"; then
+                # Calculate size before deletion
+                if command_exists du; then
+                    size_kb=$(du -sk "$venv_dir" 2>/dev/null | cut -f1)
+                    size_mb=$((size_kb / 1024))
+                    TOTAL_VENV_SIZE_FREED=$((TOTAL_VENV_SIZE_FREED + size_mb))
+
+                    echo -e "${BLUE}[→]${NC} Found: ${BOLD}$venv_dir${NC} (${YELLOW}${size_mb}MB${NC})"
+                else
+                    echo -e "${BLUE}[→]${NC} Found: ${BOLD}$venv_dir${NC}"
+                fi
+
+                # Remove the virtual environment directory
+                rm -rf "$venv_dir"
+                echo -e "${GREEN}[✓]${NC} Cleared: $venv_dir"
+                VENVS_FOUND=$((VENVS_FOUND + 1))
+                echo ""
+            fi
+        done < <(find "$VENV_SEARCH_PATH" -type d -name "$venv_name" -print0 2>/dev/null)
+    done
+
+    # Also check for Poetry virtual environments in cache directory
+    if command_exists poetry; then
+        POETRY_CACHE_DIR=$(poetry config cache-dir 2>/dev/null)
+        if [ -n "$POETRY_CACHE_DIR" ] && [ -d "$POETRY_CACHE_DIR/virtualenvs" ]; then
+            echo -e "${CYAN}[*]${NC} Checking Poetry virtualenvs cache..."
+
+            while IFS= read -r -d '' poetry_venv; do
+                if [ -d "$poetry_venv" ]; then
+                    if command_exists du; then
+                        size_kb=$(du -sk "$poetry_venv" 2>/dev/null | cut -f1)
+                        size_mb=$((size_kb / 1024))
+                        TOTAL_VENV_SIZE_FREED=$((TOTAL_VENV_SIZE_FREED + size_mb))
+
+                        echo -e "${BLUE}[→]${NC} Found Poetry venv: ${BOLD}$poetry_venv${NC} (${YELLOW}${size_mb}MB${NC})"
+                    else
+                        echo -e "${BLUE}[→]${NC} Found Poetry venv: ${BOLD}$poetry_venv${NC}"
+                    fi
+
+                    rm -rf "$poetry_venv"
+                    echo -e "${GREEN}[✓]${NC} Cleared: $poetry_venv"
+                    VENVS_FOUND=$((VENVS_FOUND + 1))
+                    echo ""
+                fi
+            done < <(find "$POETRY_CACHE_DIR/virtualenvs" -maxdepth 1 -mindepth 1 -type d -print0 2>/dev/null)
+        fi
+    fi
+
+    echo ""
+    if [ $VENVS_FOUND -eq 0 ]; then
+        echo -e "${YELLOW}[!]${NC} No Python virtual environments found"
+    else
+        echo -e "${GREEN}[✓]${NC} Cleared ${BOLD}$VENVS_FOUND${NC} Python virtual environment(s)"
+        if command_exists du; then
+            echo -e "${GREEN}[✓]${NC} Approximate space freed: ${BOLD}${GREEN}${TOTAL_VENV_SIZE_FREED}MB${NC}"
+        fi
+    fi
+fi
+
 echo ""
 echo -e "${BOLD}${GREEN}=================================================="
 echo -e "           CACHE CLEARING COMPLETE!"
@@ -207,6 +331,9 @@ echo -e "${GREEN}✓${NC} Homebrew cache: cleared if Homebrew was installed"
 echo -e "${GREEN}✓${NC} Poetry cache: cleared if Poetry was installed"
 if [ "$CLEAR_RUST_BUILDS" = true ]; then
     echo -e "${GREEN}✓${NC} Rust build directories: cleared if --rust-builds flag was used"
+fi
+if [ "$CLEAR_PYTHON_VENVS" = true ]; then
+    echo -e "${GREEN}✓${NC} Python virtual environments: cleared if --python-venvs flag was used"
 fi
 echo ""
 echo -e "${CYAN}Note:${NC} This script works on macOS and Linux."

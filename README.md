@@ -27,6 +27,7 @@ This script clears caches for:
 - 🍺 **Homebrew** - macOS/Linux package manager
 - 📚 **Poetry** - Python dependency management
 - 🦀 **Rust** - Clears all `target/` build directories (opt-in with `--rust-builds` flag)
+- 🐍 **Python Virtual Environments** - Clears all Python venvs from uv, pip, hatch, pdm, poetry (opt-in with `--python-venvs` flag)
 
 ## 📋 Prerequisites
 
@@ -48,6 +49,12 @@ This script clears caches for:
    # Clear package manager caches AND Rust build directories
    ./clean.sh --rust-builds
 
+   # Clear package manager caches AND Python virtual environments
+   ./clean.sh --python-venvs
+
+   # Clear everything (caches + Rust builds + Python venvs)
+   ./clean.sh --rust-builds --python-venvs
+
    # Show help
    ./clean.sh --help
    ```
@@ -64,6 +71,22 @@ The `--rust-builds` flag is an **opt-in** feature that:
 
 **Note**: This can free up **significant disk space** as Rust build artifacts can be quite large (often hundreds of MBs per project). Builds will need to be regenerated when you next compile your Rust projects.
 
+### 🐍 Python Virtual Environment Cleanup
+
+The `--python-venvs` flag is an **opt-in** feature that:
+- Recursively searches for all Python virtual environments from various tools:
+  - **uv**: `.venv` directories
+  - **pip/venv**: `.venv`, `venv`, `env`, `.env` directories
+  - **hatch**: `.hatch` directories
+  - **pdm**: `__pypackages__` directories
+  - **poetry**: Both local `.venv` and cached virtualenvs in Poetry's cache directory
+- Validates each directory to ensure it's actually a Python virtual environment
+- Removes all found virtual environments to free up disk space
+- Shows the amount of space freed
+- Allows you to choose search location (current directory or home directory)
+
+**Note**: This can free up **substantial disk space** as Python virtual environments often contain hundreds of MBs of dependencies per project. Virtual environments can be easily recreated by running your package manager's install command (e.g., `uv sync`, `poetry install`, `pip install -r requirements.txt`).
+
 ## ⚠️ Important Notes
 
 - The script will ask for confirmation before clearing any caches 🤝
@@ -71,6 +94,8 @@ The `--rust-builds` flag is an **opt-in** feature that:
 - Use with caution - clearing caches may impact subsequent package installations until items are re-downloaded ⚡
 - The `--rust-builds` flag is **opt-in** and will not run unless explicitly specified 🦀
 - Clearing Rust `target/` directories is **safe** but requires recompilation on next build ⚙️
+- The `--python-venvs` flag is **opt-in** and will not run unless explicitly specified 🐍
+- Clearing Python virtual environments is **safe** but requires reinstalling dependencies when you next work on those projects 📦
 
 ## 🤝 Contributing
 
