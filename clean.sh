@@ -32,6 +32,11 @@ while [[ $# -gt 0 ]]; do
             CLEAR_PYTHON_VENVS=true
             shift
             ;;
+        --all)
+            CLEAR_RUST_BUILDS=true
+            CLEAR_PYTHON_VENVS=true
+            shift
+            ;;
         --help|-h)
             echo "Usage: $0 [OPTIONS]"
             echo ""
