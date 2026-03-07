@@ -138,11 +138,14 @@ fi
 if [ "$CLEAR_RUST_BUILDS" = true ]; then
     print_section "Clearing Rust build directories..."
 
-    # Check if cargo exists (indicates Rust is installed)
+    # Check if cargo exists (required for cargo clean)
     if command_exists cargo; then
         echo -e "${GREEN}[✓]${NC} Cargo found at: $(which cargo)"
     else
-        echo -e "${YELLOW}[!]${NC} Cargo not found, but proceeding to search for Rust projects..."
+        echo -e "${RED}[✗]${NC} Cargo not found. cargo clean requires cargo to be installed."
+        echo -e "${RED}[✗]${NC} Skipping Rust build cleanup."
+        echo ""
+        exit 0
     fi
 
     echo -e "${CYAN}[*]${NC} Searching for Rust target/ directories..."
@@ -186,10 +189,13 @@ if [ "$CLEAR_RUST_BUILDS" = true ]; then
                 echo -e "${BLUE}[→]${NC} Found: ${BOLD}$target_dir${NC}"
             fi
 
-            # Remove the target directory
-            rm -rf "$target_dir"
-            echo -e "${GREEN}[✓]${NC} Cleared: $target_dir"
-            RUST_DIRS_FOUND=$((RUST_DIRS_FOUND + 1))
+            # Run cargo clean in the project directory
+            if (cd "$project_dir" && cargo clean 2>/dev/null); then
+                echo -e "${GREEN}[✓]${NC} Cleared: $project_dir (cargo clean)"
+                RUST_DIRS_FOUND=$((RUST_DIRS_FOUND + 1))
+            else
+                echo -e "${RED}[✗]${NC} Failed to run cargo clean in $project_dir"
+            fi
             echo ""
         fi
     done < <(find "$SEARCH_PATH" -name "Cargo.toml" -type f -print0 2>/dev/null)
