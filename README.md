@@ -46,6 +46,9 @@ This script clears caches for:
    # Clear package manager caches only (default)
    ./clean.sh
 
+   # Clear everything (caches + Rust builds + Python venvs)
+   ./clean.sh --all
+
    # Clear package manager caches AND Rust build directories
    ./clean.sh --rust-builds
 
