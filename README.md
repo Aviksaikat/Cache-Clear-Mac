@@ -55,9 +55,6 @@ This script clears caches for:
    # Clear package manager caches AND Python virtual environments
    ./clean.sh --python-venvs
 
-   # Clear everything (caches + Rust builds + Python venvs)
-   ./clean.sh --rust-builds --python-venvs
-
    # Show help
    ./clean.sh --help
    ```
